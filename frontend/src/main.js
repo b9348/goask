@@ -64,8 +64,7 @@ let isMarkdownMode = false;
 let currentQuestion = '';
 let audioElement = null;
 
-// 配置管理
-const CONFIG_KEY = 'goask_settings';
+// 配置管理 - 混合存储：附言激活状态用内存，其他用localStorage
 const defaultConfig = {
     markdownMode: false,
     displaySectionHeight: 300,
@@ -96,48 +95,66 @@ const defaultConfig = {
     ]
 };
 
-// 加载配置
-function loadConfig() {
+// 当前会话的附言激活状态（内存存储，每次启动重置）
+let postscriptActiveStates = {};
+
+// 加载持久化配置
+function loadPersistentConfig() {
     try {
-        const saved = localStorage.getItem(CONFIG_KEY);
+        const saved = localStorage.getItem('goask-config');
         if (saved) {
             const config = JSON.parse(saved);
-
-            // 迁移旧的enabled字段到新的visible/active字段
-            if (config.postscripts) {
-                config.postscripts = config.postscripts.map(ps => {
-                    if (ps.hasOwnProperty('enabled') && !ps.hasOwnProperty('visible')) {
-                        return {
-                            ...ps,
-                            visible: ps.enabled,
-                            active: ps.enabled,
-                            enabled: undefined  // 移除旧字段
-                        };
-                    }
-                    return ps;
-                });
-            }
-
-            // 确保所有默认字段都存在
-            return { ...defaultConfig, ...config };
-        } else {
-            // 首次使用，保存默认配置
-            saveConfig(defaultConfig);
-            return defaultConfig;
+            // 确保配置结构完整
+            return {
+                ...defaultConfig,
+                ...config,
+                postscripts: config.postscripts || defaultConfig.postscripts
+            };
         }
     } catch (e) {
-        console.warn('Failed to load config:', e);
-        return defaultConfig;
+        console.warn('加载配置失败，使用默认配置:', e);
+    }
+    return JSON.parse(JSON.stringify(defaultConfig));
+}
+
+// 保存持久化配置
+function savePersistentConfig(config) {
+    try {
+        // 保存除了active状态之外的所有配置
+        const configToSave = {
+            ...config,
+            postscripts: config.postscripts.map(ps => ({
+                ...ps,
+                active: false  // 不保存激活状态
+            }))
+        };
+        localStorage.setItem('goask-config', JSON.stringify(configToSave));
+    } catch (e) {
+        console.warn('保存配置失败:', e);
     }
 }
 
-// 保存配置
+// 加载配置 - 混合存储
+function loadConfig() {
+    const persistentConfig = loadPersistentConfig();
+
+    // 应用内存中的激活状态
+    persistentConfig.postscripts.forEach(ps => {
+        ps.active = postscriptActiveStates[ps.id] || false;
+    });
+
+    return persistentConfig;
+}
+
+// 保存配置 - 混合存储
 function saveConfig(config) {
-    try {
-        localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
-    } catch (e) {
-        console.warn('Failed to save config:', e);
-    }
+    // 保存激活状态到内存
+    config.postscripts.forEach(ps => {
+        postscriptActiveStates[ps.id] = ps.active;
+    });
+
+    // 保存其他配置到localStorage
+    savePersistentConfig(config);
 }
 
 // 应用配置
@@ -379,6 +396,8 @@ window.updatePostscriptContent = function(id, content) {
 window.deletePostscript = function(id) {
     const config = loadConfig();
     config.postscripts = config.postscripts.filter(ps => ps.id !== id);
+    // 删除对应的内存激活状态
+    delete postscriptActiveStates[id];
     saveConfig(config);
     renderPostscriptList();
     updateActivePostscripts();
@@ -386,16 +405,11 @@ window.deletePostscript = function(id) {
 
 // 单击切换附言激活状态
 window.togglePostscriptActive = function(id) {
-    // 直接更新 localStorage 中的特定附言状态，避免整体覆盖
+    // 只更新内存中的激活状态，不触发localStorage保存
     try {
-        const config = loadConfig();
-        const postscript = config.postscripts.find(ps => ps.id === id);
-        if (postscript && postscript.visible) {
-            postscript.active = !postscript.active;
-            // 立即保存，减少竞态条件窗口
-            saveConfig(config);
-            updateActivePostscripts();
-        }
+        const currentActive = postscriptActiveStates[id] || false;
+        postscriptActiveStates[id] = !currentActive;
+        updateActivePostscripts();
     } catch (e) {
         console.warn('切换附言状态失败:', e);
     }
@@ -407,7 +421,8 @@ window.disablePostscriptByDoubleClick = function(id) {
     const postscript = config.postscripts.find(ps => ps.id === id);
     if (postscript && postscript.visible) {
         postscript.visible = false;
-        postscript.active = false;  // 隐藏时同时设为不激活
+        // 隐藏时同时清除激活状态（内存）
+        postscriptActiveStates[id] = false;
         saveConfig(config);
         updateActivePostscripts();
         // 如果附言弹窗是打开的，也更新弹窗内容
@@ -424,8 +439,10 @@ function updateActivePostscripts() {
     const container = document.getElementById('activePostscripts');
 
     container.innerHTML = visiblePostscripts.map(ps => {
-        const activeClass = ps.active ? 'active-postscript-tag' : 'inactive-postscript-tag';
-        const title = ps.active ? '单击切换为不传入，双击隐藏' : '单击切换为传入，双击隐藏';
+        // 从内存中读取激活状态
+        const isActive = postscriptActiveStates[ps.id] || false;
+        const activeClass = isActive ? 'active-postscript-tag' : 'inactive-postscript-tag';
+        const title = isActive ? '单击切换为不传入，双击隐藏' : '单击切换为传入，双击隐藏';
         return `<span class="${activeClass}"
                       onclick="togglePostscriptActive(${ps.id})"
                       ondblclick="disablePostscriptByDoubleClick(${ps.id})"
@@ -569,7 +586,11 @@ window.submitAnswer = function () {
 
     // 添加激活的附言内容（只有visible且active为true的才会传入）
     const config = loadConfig();
-    const activePostscripts = config.postscripts.filter(ps => ps.visible && ps.active);
+    const activePostscripts = config.postscripts.filter(ps => {
+        const isVisible = ps.visible;
+        const isActive = postscriptActiveStates[ps.id] || false;
+        return isVisible && isActive;
+    });
     if (activePostscripts.length > 0) {
         const postscriptTexts = activePostscripts.map(ps => ps.content).filter(content => content.trim());
         if (postscriptTexts.length > 0) {

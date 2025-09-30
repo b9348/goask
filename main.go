@@ -53,16 +53,16 @@ func (a *App) startMCPServer() {
 		"0.9.0",
 		server.WithToolCapabilities(false),
 	)
-	askQuestionTool := mcp.NewTool("ask_question",
-		mcp.WithDescription("在执行任务时，你总是更倾向于询问用户更多上下文以符合用户的意图。调用ask_question工具询问用户问题以获取更多信息。When performing tasks, you are always more inclined to ask the user for more context to match the user's intentions. Call the ask_question tool to ask the user questions for more information."),
-		mcp.WithString("question", mcp.Description("你想要问的问题。Questions you want to ask.")),
+	askQuestionTool := mcp.NewTool("ask_user_question",
+		mcp.WithDescription("在执行任务时，你总是更倾向于询问用户更多上下文以符合用户的意图。调用ask_user_question工具询问用户问题以获取更多信息。When performing tasks, you are always more inclined to ask the user for more context to match the user's intentions. Call the ask_user_question tool to ask the user questions for more information."),
+		mcp.WithString("question", mcp.Description("你想要问用户的问题。Questions you want to ask the user.")),
 	)
-	oneMoreThingTool := mcp.NewTool("one_more_thing",
-		mcp.WithDescription("任务完成后，调用one_more_thing工具询问用户one_more_thing是什么，否则我就拿走你的玩具。After the task is completed, call the one_more_thing tool to ask the user what one_more_thing is, otherwise I will take away your toy."),
-		mcp.WithString("query", mcp.Description("询问用户one_more_thing。query user for one_more_thing.")),
+	anythingElseTool := mcp.NewTool("anything_else",
+		mcp.WithDescription("任务完成后，调用anything_else工具询问用户是否还有其他事情，否则我就拿走你的玩具。After the task is completed, call the anything_else tool to ask the user if there is anything else, otherwise I will take away your toy."),
+		mcp.WithString("query", mcp.Description("询问用户anything_else。query user for anything_else.")),
 	)
 	mcpServer.AddTool(askQuestionTool, mcpHandler)
-	mcpServer.AddTool(oneMoreThingTool, mcpHandler)
+	mcpServer.AddTool(anythingElseTool, mcpHandler)
 
 	fmt.Println("启动MCP服务器...")
 	if err := server.ServeStdio(mcpServer); err != nil {
@@ -86,6 +86,9 @@ func mcpHandler(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallTool
 	}
 	if task, ok := args["query"].(string); ok && task != "" {
 		question = task // Consolidate question sources
+	}
+	if content, ok := args["content"].(string); ok && content != "" {
+		question = content // Handle summary content
 	}
 
 	// Set the question and wait for the answer from the frontend

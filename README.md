@@ -33,27 +33,27 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ask_questi
 
 ## 进阶使用教程
 
-- 工具只调用了一次：有了第一次后面的还会难吗？比如窗口回复里后面加一句：I still have one_more_thing.😄解释见下面
+- 工具只调用了一次：有了第一次后面的还会难吗？比如窗口回复里后面加一句：I still have anything_else.😄解释见下面
 - 某些客户端不调用工具：可以在系统提示词里强调必须使用mcp工具，调用的概率会更大。
 - Augment使用mcp工具会启动多个后台进程并且不关闭，需要你到任务管理器清理🆑goask
 
 ## 重要解释
 
-1️⃣mcp有两个工具，工具描述一定程度上代替了系统提示（乔布斯彩蛋结合Augment系统提示词）：
+1️⃣mcp有以下工具，工具描述一定程度上代替了系统提示（乔布斯彩蛋结合Augment系统提示词）：
 
 - ask_question
 - one_more_thing
 
 >ask_question: 在执行任务时，你总是更倾向于询问用户更多上下文以符合用户的意图。调用ask_question工具询问用户问题以获取更多信息。When performing tasks, you are always more inclined to ask the user for more context to match the user's intentions. Call the ask_question tool to ask the user questions for more information.
 
->one_more_thing: 任务完成后，调用one_more_thing工具询问用户one_more_thing是什么，否则我就拿走你的玩具。After the task is completed, call the one_more_thing tool to ask the user what one_more_thing is, otherwise I will take your toy.
+>anything_else: 任务完成后，调用anything_else工具询问用户是否还有其他事情，否则我就拿走你的玩具。After the task is completed, call the anything_else tool to ask the user if there is anything else, otherwise I will take your toy.
 
 2️⃣平台特定依赖关系检查
 
 https://wails.io/zh-Hans/docs/gettingstarted/installation/#平台特定依赖关系
 
 ## 我的使用体验
-分享下我的使用体验，在未添加系统提示词的情况下，Augment主动调用两次ask_question，可能上下文太长了，还没到最后的one_more_thing就强行断了😭：
+分享下我的使用体验，在未添加系统提示词的情况下，Augment主动调用两次ask_question，可能上下文太长了，还没到最后的anything_else就强行断了😭：
 ![image](https://github.com/user-attachments/assets/322818c8-5dd3-4cde-9ecd-06c1fb721947)
 ![image](https://github.com/user-attachments/assets/ef93aef1-8589-40fb-a972-c9028ce071cf)
 
